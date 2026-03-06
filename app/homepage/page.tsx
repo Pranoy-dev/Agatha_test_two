@@ -219,6 +219,7 @@ function HomepageContent({
   const [doneSet, setDoneSet] = useState<Set<string>>(new Set());
   const [showCompletion, setShowCompletion] = useState(false);
   const [checklistModalOpen, setChecklistModalOpen] = useState(false);
+  const [focusText, setFocusText] = useState("");
   const { time, date } = useLiveClock();
   const timeUntilMidnight = useTimeUntilMidnight();
 
@@ -250,11 +251,16 @@ function HomepageContent({
     }, 50);
   };
 
-  const handleDiscussWithAgatha = () => {
+  const handleDiscussWithAgatha = (initialFocus?: string) => {
     onOpenChatPanel();
+    const trimmed = initialFocus?.trim();
+    const message =
+      trimmed && trimmed.length > 0
+        ? `I'd like to discuss my focus for the day. Here's what I have in mind: ${trimmed}`
+        : "I'd like to discuss my focus for the day.";
     aui.thread().append({
       role: "user",
-      content: [{ type: "text", text: "I'd like to discuss my focus for the day." }],
+      content: [{ type: "text", text: message }],
     });
     scrollChatIntoView();
   };
@@ -471,7 +477,7 @@ function HomepageContent({
                       size="sm"
                       variant="secondary"
                       className="rounded-lg bg-[#F0EDE8] text-[#1C1917] hover:bg-black/8"
-                      onClick={handleDiscussWithAgatha}
+                      onClick={() => handleDiscussWithAgatha()}
                     >
                       Discuss with Agatha
                     </Button>
@@ -595,6 +601,8 @@ function HomepageContent({
               <div className="mb-4">
                 <Textarea
                   rows={2}
+                  value={focusText}
+                  onChange={(e) => setFocusText(e.target.value)}
                   placeholder="Type your focus here..."
                   className="min-h-0 w-full resize-none rounded-[10px] border-black/[0.08] bg-[#F0EDE8] px-3.5 py-3 text-sm focus-visible:border-[#2D6A4F] focus-visible:bg-white focus-visible:ring-[#2D6A4F]/30 placeholder:text-[#78716C]"
                 />
@@ -611,7 +619,7 @@ function HomepageContent({
                   size="sm"
                   variant="secondary"
                   className="rounded-lg bg-[#F0EDE8] text-[#1C1917] hover:bg-black/8"
-                  onClick={handleDiscussWithAgatha}
+                  onClick={() => handleDiscussWithAgatha(focusText)}
                 >
                   Discuss with Agatha
                 </Button>

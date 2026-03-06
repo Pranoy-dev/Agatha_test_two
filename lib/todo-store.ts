@@ -20,6 +20,16 @@ function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+const MAX_LABEL_LENGTH = 80;
+
+/** Keep focus checklist items precise: one line, no long text. */
+function shortenLabel(label: string): string {
+  const trimmed = label.trim();
+  const firstLine = trimmed.split(/\r?\n/)[0] ?? trimmed;
+  if (firstLine.length <= MAX_LABEL_LENGTH) return firstLine;
+  return firstLine.slice(0, MAX_LABEL_LENGTH - 3) + "...";
+}
+
 export const useTodoStore = create<TodoState>()(
   persist(
     (set) => ({
@@ -30,7 +40,7 @@ export const useTodoStore = create<TodoState>()(
             .filter((l) => l.trim())
             .map((label) => ({
               id: generateId(),
-              label: label.trim(),
+              label: shortenLabel(label),
               done: false,
               createdAt: Date.now(),
             }));

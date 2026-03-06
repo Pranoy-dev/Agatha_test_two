@@ -80,7 +80,7 @@ function OfferAddToChecklistRender({
     >
       <div className="flex items-center gap-2 mb-2">
         <ListTodoIcon className="size-4 shrink-0 text-muted-foreground" />
-        <p className="text-foreground font-medium">Add these to your checklist?</p>
+        <p className="text-foreground font-medium">Should I add these to your checklist?</p>
       </div>
       <ul className="list-disc list-inside text-muted-foreground text-xs mb-3">
         {items.map((label, i) => (
