@@ -5,6 +5,7 @@ import { Pencil } from "lucide-react";
 import {
   Avatar,
   AvatarFallback,
+  AvatarImage,
 } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,13 +31,24 @@ import { cn } from "@/lib/utils";
 
 type ProfileView = "tests" | "memories";
 
+export type SupabaseProfileProps = {
+  displayName: string | null;
+  avatarUrl: string | null;
+};
+
 export function ProfilePageContent({
   onStartTest,
+  supabaseProfile,
 }: {
   onStartTest?: (id: string) => void;
+  supabaseProfile?: SupabaseProfileProps | null;
 }) {
   const typeInfo = PERSONALITY_TYPES[PROFILE_HERO.typeId];
   const [profileView, setProfileView] = useState<ProfileView>("memories");
+  const displayName = supabaseProfile?.displayName ?? PROFILE_HERO.name;
+  const initials = displayName.trim()
+    ? displayName.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
+    : "?";
 
   return (
     <div className="flex flex-col gap-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
@@ -44,8 +56,11 @@ export function ProfilePageContent({
       <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:gap-7">
         <div className="relative shrink-0">
           <Avatar className="h-[88px] w-[88px] rounded-2xl border-2 border-[#FDFCFA] shadow-[0_0_0_1px_rgba(0,0,0,0.08)]">
+            {supabaseProfile?.avatarUrl && (
+              <AvatarImage src={supabaseProfile.avatarUrl} alt="" className="rounded-2xl object-cover" />
+            )}
             <AvatarFallback className="rounded-2xl bg-gradient-to-br from-[#2D6A4F] via-[#52B788] to-[#95D5B2] text-[#FDFCFA] text-2xl font-serif-home font-normal">
-              {PROFILE_HERO.name.split(" ").map((n) => n[0]).join("")}
+              {initials}
             </AvatarFallback>
           </Avatar>
           <button
@@ -58,7 +73,7 @@ export function ProfilePageContent({
         </div>
         <div className="min-w-0 flex-1 pb-0.5">
           <h1 className="font-serif-home text-2xl font-normal text-[#1C1917] sm:text-[28px] leading-tight">
-            {PROFILE_HERO.name}
+            {displayName}
           </h1>
           <div className="mt-2.5">
             <Badge className="rounded-full border-0 bg-[#D8F3DC] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#2D6A4F] hover:bg-[#D8F3DC]">
@@ -102,42 +117,86 @@ export function ProfilePageContent({
         </CardHeader>
         <CardContent className="py-5">
           <Tabs value={profileView} onValueChange={(v) => setProfileView(v as ProfileView)} className="w-full">
-            <TabsContent value="tests" className="mt-0 flex flex-col gap-2.5">
-              {PERSONALITY_TESTS_LIST.filter((test) => test.status !== "locked").map((test) => {
-                const isClickable = test.canStart && onStartTest;
-                return (
-                  <div
-                    key={test.id}
-                    role={isClickable ? "button" : undefined}
-                    tabIndex={isClickable ? 0 : undefined}
-                    onClick={isClickable ? () => onStartTest(test.id) : undefined}
-                    onKeyDown={isClickable ? (e) => e.key === "Enter" && onStartTest?.(test.id) : undefined}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg border border-black/[0.08] p-3 transition-colors",
-                      isClickable && "cursor-pointer hover:bg-[#F0EDE8]",
-                      test.status === "pending" && "opacity-60"
-                    )}
-                  >
-                    <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-base", test.iconBg)}>
-                      {test.icon}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium text-[#1C1917]">{test.name}</p>
-                      <p className="text-[11px] text-[#78716C] mt-0.5">{test.result}</p>
-                    </div>
-                    <Badge
-                      variant="secondary"
-                      className={cn(
-                        "shrink-0 text-[10px] font-semibold",
-                        test.status === "done" && "border-0 bg-[#D8F3DC] text-[#2D6A4F] hover:bg-[#D8F3DC]",
-                        test.status === "pending" && "border border-dashed border-black/[0.08] bg-[#F0EDE8] text-[#78716C]"
-                      )}
-                    >
-                      {test.status === "done" ? "Done" : "Start →"}
-                    </Badge>
-                  </div>
-                );
-              })}
+            <TabsContent value="tests" className="mt-0">
+              <Tabs defaultValue="incomplete" className="w-full">
+                <TabsList className="mb-4 h-auto flex-wrap gap-1.5 rounded-full border border-black/[0.08] bg-[#F0EDE8] p-1">
+                  <TabsTrigger value="incomplete" className="rounded-full text-xs data-[state=active]:bg-[#2D6A4F] data-[state=active]:text-white">
+                    Incomplete
+                  </TabsTrigger>
+                  <TabsTrigger value="done" className="rounded-full text-xs data-[state=active]:bg-[#2D6A4F] data-[state=active]:text-white">
+                    Done
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="incomplete" className="mt-0 flex flex-col gap-2.5">
+                  {PERSONALITY_TESTS_LIST.filter((test) => test.status !== "done").map((test) => {
+                    const isClickable = test.canStart && onStartTest;
+                    return (
+                      <div
+                        key={test.id}
+                        role={isClickable ? "button" : undefined}
+                        tabIndex={isClickable ? 0 : undefined}
+                        onClick={isClickable ? () => onStartTest(test.id) : undefined}
+                        onKeyDown={isClickable ? (e) => e.key === "Enter" && onStartTest?.(test.id) : undefined}
+                        className={cn(
+                          "flex items-center gap-3 rounded-lg border border-black/[0.08] p-3 transition-colors",
+                          isClickable && "cursor-pointer hover:bg-[#F0EDE8]",
+                          test.status === "pending" && "opacity-60"
+                        )}
+                      >
+                        <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-base", test.iconBg)}>
+                          {test.icon}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-medium text-[#1C1917]">{test.name}</p>
+                          <p className="text-[11px] text-[#78716C] mt-0.5">{test.result}</p>
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className={cn(
+                            "shrink-0 text-[10px] font-semibold",
+                            test.status === "pending" && "border border-dashed border-black/[0.08] bg-[#F0EDE8] text-[#78716C]",
+                            test.status === "locked" && "border-0 bg-[#F0EDE8] text-[#78716C] hover:bg-[#F0EDE8]"
+                          )}
+                        >
+                          {test.status === "pending" ? "Start →" : "Locked"}
+                        </Badge>
+                      </div>
+                    );
+                  })}
+                </TabsContent>
+                <TabsContent value="done" className="mt-0 flex flex-col gap-2.5">
+                  {PERSONALITY_TESTS_LIST.filter((test) => test.status === "done").map((test) => {
+                    const isClickable = test.canStart && onStartTest;
+                    return (
+                      <div
+                        key={test.id}
+                        role={isClickable ? "button" : undefined}
+                        tabIndex={isClickable ? 0 : undefined}
+                        onClick={isClickable ? () => onStartTest(test.id) : undefined}
+                        onKeyDown={isClickable ? (e) => e.key === "Enter" && onStartTest?.(test.id) : undefined}
+                        className={cn(
+                          "flex items-center gap-3 rounded-lg border border-black/[0.08] p-3 transition-colors",
+                          isClickable && "cursor-pointer hover:bg-[#F0EDE8]"
+                        )}
+                      >
+                        <div className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-base", test.iconBg)}>
+                          {test.icon}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-medium text-[#1C1917]">{test.name}</p>
+                          <p className="text-[11px] text-[#78716C] mt-0.5">{test.result}</p>
+                        </div>
+                        <Badge
+                          variant="secondary"
+                          className="shrink-0 border-0 bg-[#D8F3DC] text-[10px] font-semibold text-[#2D6A4F] hover:bg-[#D8F3DC]"
+                        >
+                          Done
+                        </Badge>
+                      </div>
+                    );
+                  })}
+                </TabsContent>
+              </Tabs>
             </TabsContent>
             <TabsContent value="memories" className="mt-0">
               <p className="mb-4 text-xs italic leading-relaxed text-[#78716C]">

@@ -14,10 +14,6 @@ export const PROFILE_HERO = {
 export type TestStatus = "done" | "pending" | "locked";
 
 export const PERSONALITY_TESTS_LIST = [
-  { id: "mbti", name: "MBTI", result: "ENFJ · The Protagonist", status: "done" as TestStatus, iconBg: "bg-[#EDE9FE]", icon: "🧠", canStart: false },
-  { id: "disc", name: "DISC Profile", result: "High D · Commanding style", status: "done" as TestStatus, iconBg: "bg-[#FEF3C7]", icon: "⚡", canStart: false },
-  { id: "clifton", name: "CliftonStrengths", result: "Strategic · Achiever · Relator", status: "done" as TestStatus, iconBg: "bg-[#D8F3DC]", icon: "🌱", canStart: false },
-  { id: "enneagram", name: "Enneagram", result: "Type 3 · The Achiever", status: "done" as TestStatus, iconBg: "bg-[#DBEAFE]", icon: "🔢", canStart: false },
   { id: "personality-6q", name: "Quick personality (6 questions)", result: "A short quiz to get a rough personality type.", status: "done" as TestStatus, iconBg: "bg-[#F0EDE8]", icon: "◉", canStart: true },
   { id: "deep-dive", name: "Deep dive", result: "Detailed assessment for a fuller picture.", status: "locked" as TestStatus, iconBg: "bg-[#F0EDE8]", icon: "🔍", canStart: false },
   { id: "team-style", name: "Team style", result: "See how you work best in a team.", status: "locked" as TestStatus, iconBg: "bg-[#F0EDE8]", icon: "🔍", canStart: false },

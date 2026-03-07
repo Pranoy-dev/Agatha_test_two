@@ -441,7 +441,7 @@ function HomepageContent({
             <BriefCard
               id="card1"
               num={1}
-              title="Wisdom for Today"
+              title="Personal development"
               titleHint={
                 <TooltipProvider delayDuration={200}>
                   <Tooltip>
@@ -471,7 +471,7 @@ function HomepageContent({
               }
             >
               <p className="font-serif-home text-base leading-relaxed text-[#1C1917] mb-4 md:text-[17px] md:mb-5">
-                You are great at driving results. Take 2 minutes today to acknowledge one team member's effort.
+                Focus on understanding people, not just tasks, because management is about helping others perform well. Try to have one meaningful conversation with a team member today to understand what motivates them.
               </p>
               <div className="flex flex-wrap gap-2 sm:gap-2.5">
                 <Button
@@ -500,7 +500,7 @@ function HomepageContent({
             <BriefCard
               id="cardIndustry"
               num={2}
-              title="Industry knowledge"
+              title="Skill development"
               done={doneSet.has("cardIndustry")}
               onMarkDone={() => markDone("cardIndustry")}
               onHeaderClick={() => toggleCard("cardIndustry")}
@@ -549,16 +549,19 @@ function HomepageContent({
               </div>
             </BriefCard>
 
-            {/* Card 3: Team trust (zombie apocalypse) — locked until answer + submit */}
+            {/* Card 3: Team pulse (zombie apocalypse question) — locked until answer + submit */}
             <BriefCard
               id="card0"
               num={3}
-              title="If your team had to survive a zombie apocalypse, would you:"
+              title="Team pulse"
               done={doneSet.has("card0")}
               onMarkDone={() => markDone("card0")}
               onHeaderClick={() => toggleCard("card0")}
               locked={!feelingSubmitted}
             >
+              <p className="font-serif-home text-base leading-relaxed text-[#1C1917] mb-4 md:text-[17px] md:mb-5">
+                If your team had to survive a zombie apocalypse, would you:
+              </p>
               {!feelingSubmitted && (
                 <>
                   <div className="flex flex-wrap gap-2 mb-4">
@@ -853,6 +856,7 @@ function BriefCard({
   id,
   num,
   title,
+  titleSubline,
   titleHint,
   done,
   onMarkDone,
@@ -864,6 +868,7 @@ function BriefCard({
   id: string;
   num: number;
   title: string;
+  titleSubline?: string;
   titleHint?: React.ReactNode;
   done: boolean;
   onMarkDone: () => void;
@@ -905,15 +910,25 @@ function BriefCard({
           >
             {num}
           </div>
-          <CardTitle
-            className={cn(
-              "flex-1 min-w-0 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest leading-none transition-colors",
-              done && !locked ? "line-through text-[#78716C]" : "text-[#78716C]"
+          <div className="flex-1 min-w-0 flex flex-col gap-1">
+            <CardTitle
+              className={cn(
+                "flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest leading-none transition-colors",
+                done && !locked ? "line-through text-[#78716C]" : "text-[#78716C]"
+              )}
+            >
+              <span className="min-w-0 truncate">{title}</span>
+              {titleHint}
+            </CardTitle>
+            {titleSubline && (
+              <span className={cn(
+                "text-[13px] font-medium leading-snug text-[#1C1917]",
+                done && !locked && "line-through text-[#78716C]"
+              )}>
+                {titleSubline}
+              </span>
             )}
-          >
-            <span className="min-w-0 truncate">{title}</span>
-            {titleHint}
-          </CardTitle>
+          </div>
           {done && !locked && doneHint && (
             <div className="flex flex-1 items-center justify-center min-w-0">
               {doneHint}

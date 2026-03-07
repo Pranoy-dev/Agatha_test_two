@@ -2,9 +2,14 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
-  PERSONALITY_QUIZ_QUESTIONS,
-  getResultFromAnswers,
+  ROLE_QUESTION,
+  MANAGER_QUESTIONS,
+  EMPLOYEE_QUESTIONS,
+  getResultFromQuickQuiz,
+  type QuickQuizRole,
+  type QuickQuizResult,
 } from "@/components/profile/personality-quiz-data";
 import {
   PERSONALITY_TYPES,
@@ -12,7 +17,15 @@ import {
 } from "@/components/profile/personality-types";
 import { ChevronLeft } from "lucide-react";
 
-const TOTAL = PERSONALITY_QUIZ_QUESTIONS.length;
+type QuizQuestion = {
+  id: string;
+  question: string;
+  options: readonly { value: string; label: string }[];
+};
+
+function getBranchQuestions(role: QuickQuizRole): readonly QuizQuestion[] {
+  return role === "manager" ? MANAGER_QUESTIONS : EMPLOYEE_QUESTIONS;
+}
 
 export function PersonalityQuizFlow({
   testTitle = "Quick personality",
@@ -21,17 +34,26 @@ export function PersonalityQuizFlow({
 }: {
   testTitle?: string;
   onBackToProfile: () => void;
-  onComplete?: (typeId: PersonalityTypeId) => void;
+  onComplete?: (result: QuickQuizResult) => void;
 }) {
+  const [role, setRole] = useState<QuickQuizRole | null>(null);
   const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<(string | null)[]>(Array(TOTAL).fill(null));
+  const [answers, setAnswers] = useState<(string | null)[]>([]);
   const [showResult, setShowResult] = useState(false);
-  const [resultTypeId, setResultTypeId] = useState<PersonalityTypeId | null>(null);
+  const [result, setResult] = useState<QuickQuizResult | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const isQuestion = step >= 0 && step < TOTAL;
-  const currentQuestion = isQuestion ? PERSONALITY_QUIZ_QUESTIONS[step] : null;
-  const currentAnswer = isQuestion ? answers[step] : null;
+  const branchQuestions = role ? getBranchQuestions(role) : [];
+  const totalSteps =
+    1 +
+    (role
+      ? branchQuestions.length
+      : Math.max(MANAGER_QUESTIONS.length, EMPLOYEE_QUESTIONS.length));
+  const isRoleStep = step === 0;
+  const currentQuestion: QuizQuestion | null = isRoleStep
+    ? ROLE_QUESTION
+    : branchQuestions[step - 1] ?? null;
+  const currentAnswer = answers[step] ?? null;
 
   useEffect(() => {
     if (showResult && headingRef.current) {
@@ -42,23 +64,34 @@ export function PersonalityQuizFlow({
   }, [step, showResult, currentQuestion]);
 
   const handleSelect = (value: string) => {
-    if (!isQuestion) return;
     const next = [...answers];
+    while (next.length <= step) next.push(null);
     next[step] = value;
     setAnswers(next);
   };
 
   const handleNext = () => {
-    if (step < TOTAL - 1) {
+    if (isRoleStep && currentAnswer) {
+      const chosenRole = currentAnswer as QuickQuizRole;
+      setRole(chosenRole);
+      const branch = getBranchQuestions(chosenRole);
+      setAnswers([currentAnswer, ...Array(branch.length).fill(null)]);
+      setStep(1);
+      return;
+    }
+    if (step < totalSteps - 1) {
       setStep(step + 1);
-    } else {
-      const filled = answers.filter(Boolean) as string[];
-      if (filled.length === TOTAL) {
-        const typeId = getResultFromAnswers(filled);
-        setResultTypeId(typeId);
-        onComplete?.(typeId);
-        setShowResult(true);
-      }
+      return;
+    }
+    const filled = answers.filter(Boolean) as string[];
+    const roleAnswer = filled[0] as QuickQuizRole;
+    const branchAnswers = filled.slice(1);
+    const branch = getBranchQuestions(roleAnswer);
+    if (branchAnswers.length >= branch.length) {
+      const quizResult = getResultFromQuickQuiz(roleAnswer, branchAnswers);
+      setResult(quizResult);
+      onComplete?.(quizResult);
+      setShowResult(true);
     }
   };
 
@@ -70,12 +103,16 @@ export function PersonalityQuizFlow({
     }
   };
 
-  const canNext = isQuestion && currentAnswer != null;
+  const canNext = currentQuestion != null && currentAnswer != null;
 
-  if (showResult && resultTypeId) {
-    const typeInfo = PERSONALITY_TYPES[resultTypeId];
+  if (showResult && result) {
+    const roleLabel = result.role === "manager" ? "Manager" : "Employee";
+    const typeInfo = result.personalityTypeId
+      ? PERSONALITY_TYPES[result.personalityTypeId as PersonalityTypeId]
+      : null;
+
     return (
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
         <h2
           ref={headingRef}
           className="text-xl font-semibold tracking-tight text-[#1C1917]"
@@ -83,14 +120,29 @@ export function PersonalityQuizFlow({
         >
           Your result
         </h2>
-        <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 px-4 py-4">
-          <p className="text-[15px] font-medium text-[#1C1917]">
-            {typeInfo.name} · {resultTypeId}
+        <div className="rounded-xl border border-black/[0.08] bg-[#FDFCFA] px-4 py-4 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className="rounded-full border-0 bg-[#D8F3DC] px-3 py-1 text-[11px] font-semibold tracking-wide text-[#2D6A4F] hover:bg-[#D8F3DC]">
+              {roleLabel}
+            </Badge>
+            <Badge variant="secondary" className="rounded-full border border-black/[0.08] bg-[#F0EDE8] text-[11px] font-medium text-[#1C1917] hover:bg-[#F0EDE8]">
+              {result.motivationLabel}
+            </Badge>
+            <Badge variant="secondary" className="rounded-full border border-black/[0.08] bg-[#F0EDE8] text-[11px] font-medium text-[#1C1917] hover:bg-[#F0EDE8]">
+              {result.workStyleLabel}
+            </Badge>
+          </div>
+          <p className="text-[15px] leading-relaxed text-[#1C1917]">
+            {result.summary}
           </p>
-          <p className="text-[13px] text-neutral-500">{typeInfo.group}</p>
+          {typeInfo && result.personalityTypeId && (
+            <p className="text-[13px] text-[#78716C]">
+              {result.personalityTypeId} · {typeInfo.name}
+            </p>
+          )}
         </div>
-        <p className="text-[15px] leading-relaxed text-neutral-600">
-          This quick quiz gives a rough indication. For a full profile, try the longer tests when they’re unlocked.
+        <p className="text-[15px] leading-relaxed text-[#78716C]">
+          This quick quiz gives a rough indication. For a full profile, try the longer tests when they're unlocked.
         </p>
         <div className="flex gap-2 pt-2">
           <Button
@@ -104,6 +156,8 @@ export function PersonalityQuizFlow({
       </div>
     );
   }
+
+  const progressPercent = totalSteps > 0 ? ((step + 1) / totalSteps) * 100 : 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -126,24 +180,41 @@ export function PersonalityQuizFlow({
             {testTitle}
           </h2>
           <p className="text-[13px] text-neutral-500">
-            Question {step + 1} of {TOTAL}
+            Question {step + 1} of {totalSteps}
           </p>
         </div>
       </div>
 
+      <div
+        className="h-1.5 w-full overflow-hidden rounded-full bg-[#F0EDE8]"
+        aria-hidden
+      >
+        <div
+          className="h-full rounded-full bg-[#2D6A4F] transition-all duration-300 ease-out"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+
       {currentQuestion && (
-        <fieldset className="space-y-4">
+        <fieldset
+          className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-200"
+          key={currentQuestion.id}
+        >
           <legend className="text-[15px] font-medium text-[#1C1917] leading-snug">
             {currentQuestion.question}
           </legend>
-          <div className="flex flex-col gap-2" role="radiogroup" aria-label={currentQuestion.question}>
+          <div
+            className="flex flex-col gap-2"
+            role="radiogroup"
+            aria-label={currentQuestion.question}
+          >
             {currentQuestion.options.map((opt) => (
               <button
                 key={opt.value}
                 type="button"
                 role="radio"
                 aria-checked={currentAnswer === opt.value}
-                className="rounded-xl border px-4 py-3 text-left text-[15px] transition-colors border-neutral-200/80 bg-white hover:bg-neutral-50/80 aria-checked:border-[#2D6A4F] aria-checked:bg-[#F0FDF4]/60 aria-checked:ring-1 aria-checked:ring-[#2D6A4F]/30"
+                className="rounded-xl border border-black/[0.08] px-4 py-3 text-left text-[15px] transition-colors bg-[#FDFCFA] hover:bg-[#F0EDE8]/80 aria-checked:border-[#2D6A4F] aria-checked:bg-[#F0FDF4]/60 aria-checked:ring-1 aria-checked:ring-[#2D6A4F]/30"
                 onClick={() => handleSelect(opt.value)}
               >
                 {opt.label}
@@ -166,7 +237,7 @@ export function PersonalityQuizFlow({
           onClick={handleNext}
           disabled={!canNext}
         >
-          {step === TOTAL - 1 ? "Submit" : "Next"}
+          {step === totalSteps - 1 ? "Submit" : "Next"}
         </Button>
       </div>
     </div>

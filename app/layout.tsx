@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Lora, Epilogue } from "next/font/google";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { AgathaSidebar } from "@/components/layout/agatha-sidebar";
+import { ClerkProvider } from "@clerk/nextjs";
+import { SyncClerkProfile } from "@/components/sync-clerk-profile";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -43,9 +43,10 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${lora.variable} ${epilogue.variable} font-sans-home min-h-dvh antialiased`}
       >
-        <TooltipProvider delayDuration={0}>
-          <AgathaSidebar>{children}</AgathaSidebar>
-        </TooltipProvider>
+        <ClerkProvider afterSignOutUrl="/sign-in">
+          <SyncClerkProfile />
+          {children}
+        </ClerkProvider>
       </body>
     </html>
   );
