@@ -1,8 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
-import Link from "next/link";
-import { Check, Lock, ThumbsUp, ThumbsDown, ChevronRight, MessageCircle } from "lucide-react";
+import { Check, Lock, ThumbsUp, ThumbsDown, ChevronRight, MessageCircle, Info } from "lucide-react";
 import { AssistantRuntimeProvider, useAui } from "@assistant-ui/react";
 import {
   useChatRuntime,
@@ -41,8 +40,15 @@ import {
 import { TodoList } from "@/components/companion/TodoList";
 import { useTodoStore } from "@/lib/todo-store";
 import { cn } from "@/lib/utils";
+import { Bar, BarChart, CartesianGrid, XAxis, Cell, Rectangle, LabelList } from "recharts";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
 
-const TOTAL_CARDS = 4;
+const TOTAL_CARDS = 5;
 
 const FEELING_OPTIONS = [
   { value: "safe", label: "A) Feel safe with them", shortLabel: "Feel safe" },
@@ -64,6 +70,105 @@ const PERSONALITY_TIPS: Record<string, string> = {
   Collaborative: "Your calendar is full of people time. Schedule one 15-minute slot for solo focus so you don't end the day without progress on your own priorities.",
   Analytical: "The data is clear: Marcus has been waiting 11 days. Your strength is seeing patterns — use it to address the overdue commitment before it becomes a habit.",
 };
+
+const TEAM_CHART_CONFIG = {
+  count: { label: "People" },
+  "Feel safe": { label: "Feel safe", color: "#22C55E" },
+  "Slightly worried": { label: "Slightly worried", color: "#F59E0B" },
+  "Running alone": { label: "Running alone", color: "#EF4444" },
+} satisfies ChartConfig;
+
+const PULSE_TIPS: Record<string, { person: string; team: string }> = {
+  feelSafe: {
+    person: "You seem comfortable with your team. Try helping someone who might be struggling this week.",
+    team: "Strong trust signal detected. Reinforce this by recognizing what is working well in the team.",
+  },
+  slightlyWorried: {
+    person: "Something may feel uncertain. A quick conversation with a teammate can often remove small doubts.",
+    team: "Some team members may feel unsure. Clarifying expectations or priorities this week may help.",
+  },
+  panicking: {
+    person: "If something feels overwhelming, try breaking the problem into one small step and asking for help early.",
+    team: "Stress may be building in the team. Consider checking workload balance or unresolved blockers.",
+  },
+  trustLow: {
+    person: "If collaboration feels difficult, focus on solving one problem together with someone in the team.",
+    team: "Trust often grows from small wins. Encourage short collaborations rather than isolated work.",
+  },
+  collaborationStrong: {
+    person: "Teams grow stronger when knowledge is shared. Consider documenting something useful you learned.",
+    team: "High collaboration detected. Capture what works and repeat the pattern in upcoming projects.",
+  },
+};
+
+function getTeamChartData(feelingRating: string | null) {
+  const counts: Record<string, number> = {
+    "Feel safe": 0,
+    "Slightly worried": 0,
+    "Running alone": 0,
+  };
+  TEAM_MEMBERS.forEach((m) => {
+    counts[m.answer] = (counts[m.answer] ?? 0) + 1;
+  });
+  if (feelingRating) {
+    const userLabel = FEELING_OPTIONS.find((o) => o.value === feelingRating)?.shortLabel;
+    if (userLabel) counts[userLabel] = (counts[userLabel] ?? 0) + 1;
+  }
+  const answerColors: Record<string, string> = {
+    "Feel safe": "#22C55E",
+    "Slightly worried": "#F59E0B",
+    "Running alone": "#EF4444",
+  };
+  const total = FEELING_OPTIONS.reduce((s, o) => s + (counts[o.shortLabel] ?? 0), 0);
+  const chartData = FEELING_OPTIONS.map((o) => {
+    const count = counts[o.shortLabel] ?? 0;
+    return {
+      answer: o.shortLabel,
+      count,
+      percent: total > 0 ? Math.round((count / total) * 100) : 0,
+      fill: answerColors[o.shortLabel] ?? "#94A3B8",
+    };
+  });
+  const userBarIndex = feelingRating
+    ? FEELING_OPTIONS.findIndex((o) => o.value === feelingRating)
+    : -1;
+  const maxCount = Math.max(...chartData.map((d) => d.count));
+  const maxLabel = chartData.find((d) => d.count === maxCount)?.answer ?? "";
+  const hasMajority = total > 0 && maxCount > total / 2;
+
+  let teamTip: string;
+  if (maxLabel === "Feel safe" && hasMajority) {
+    teamTip = PULSE_TIPS.collaborationStrong.team;
+  } else if (maxLabel === "Running alone" && (hasMajority || maxCount >= 2)) {
+    teamTip = PULSE_TIPS.trustLow.team;
+  } else if (!hasMajority && total > 0) {
+    teamTip = PULSE_TIPS.slightlyWorried.team;
+  } else {
+    teamTip = PULSE_TIPS.collaborationStrong.team;
+  }
+
+  let personalTip = "";
+  if (feelingRating === "safe") {
+    personalTip = PULSE_TIPS.feelSafe.person;
+  } else if (feelingRating === "worried") {
+    personalTip = PULSE_TIPS.slightlyWorried.person;
+  } else if (feelingRating === "alone") {
+    personalTip = PULSE_TIPS.panicking.person;
+  }
+
+  // Team score 1–10 from same distribution as chart: Feel safe = 10, Slightly worried = 5, Running alone = 2
+  const feelSafeCount = counts["Feel safe"] ?? 0;
+  const worriedCount = counts["Slightly worried"] ?? 0;
+  const aloneCount = counts["Running alone"] ?? 0;
+  const teamScore =
+    total > 0
+      ? Math.round(
+          Math.min(10, Math.max(1, (feelSafeCount * 10 + worriedCount * 5 + aloneCount * 2) / total))
+        )
+      : null;
+
+  return { chartData, teamTip, personalTip, userBarIndex, teamScore };
+}
 
 function useLiveClock() {
   const [time, setTime] = useState("");
@@ -337,6 +442,20 @@ function HomepageContent({
               id="card1"
               num={1}
               title="Wisdom for Today"
+              titleHint={
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex size-4 shrink-0 cursor-default items-center justify-center rounded-full p-0 text-[#78716C] hover:text-[#1C1917] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2D6A4F]/30 focus-visible:ring-offset-1 [&_svg]:size-[11px]" aria-label="Why this recommendation">
+                        <Info className="shrink-0" strokeWidth={2.25} />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-[240px] text-center">
+                      Recommended based on your personality and team performance
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              }
               done={doneSet.has("card1")}
               onMarkDone={() => markDone("card1")}
               onHeaderClick={() => toggleCard("card1")}
@@ -352,7 +471,7 @@ function HomepageContent({
               }
             >
               <p className="font-serif-home text-base leading-relaxed text-[#1C1917] mb-4 md:text-[17px] md:mb-5">
-                {PERSONALITY_TIPS["Reflective"]}
+                You are great at driving results. Take 2 minutes today to acknowledge one team member's effort.
               </p>
               <div className="flex flex-wrap gap-2 sm:gap-2.5">
                 <Button
@@ -377,10 +496,63 @@ function HomepageContent({
               </div>
             </BriefCard>
 
-            {/* Card 2: Team trust (zombie apocalypse) — locked until answer + submit */}
+            {/* Card 2: Industry knowledge */}
+            <BriefCard
+              id="cardIndustry"
+              num={2}
+              title="Industry knowledge"
+              done={doneSet.has("cardIndustry")}
+              onMarkDone={() => markDone("cardIndustry")}
+              onHeaderClick={() => toggleCard("cardIndustry")}
+              doneHint={
+                timeUntilMidnight ? (
+                  <Badge
+                    variant="secondary"
+                    className="shrink-0 border border-[#86EFAC]/50 bg-[#F0FDF4] text-[11px] font-medium normal-case tracking-normal text-[#2D6A4F] hover:bg-[#F0FDF4]"
+                  >
+                    Next in {timeUntilMidnight}
+                  </Badge>
+                ) : null
+              }
+            >
+              <p className="font-serif-home text-base leading-relaxed text-[#1C1917] mb-4 md:text-[17px] md:mb-5">
+                AI copilots are becoming widely used in development teams to assist with coding, debugging, and documentation, helping engineers work faster and focus more on problem solving rather than repetitive tasks.
+              </p>
+              <div className="flex flex-wrap gap-2 sm:gap-2.5">
+                <Button
+                  size="sm"
+                  className="rounded-lg bg-[#2D6A4F] text-white hover:opacity-90 hover:bg-[#2D6A4F]"
+                  onClick={() => markDone("cardIndustry")}
+                  aria-label="Like it"
+                >
+                  <ThumbsUp className="size-4" />
+                  <ThumbsUp className="size-4" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-lg bg-[#F0EDE8] text-[#78716C] hover:bg-black/8 hover:text-[#1C1917]"
+                  onClick={() => markDone("cardIndustry")}
+                  aria-label="Love it"
+                >
+                  <ThumbsDown className="size-4" />
+                  <ThumbsDown className="size-4" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-lg bg-[#F0EDE8] text-[#78716C] hover:bg-black/8 hover:text-[#1C1917]"
+                  onClick={() => markDone("cardIndustry")}
+                >
+                  Sent report to email
+                </Button>
+              </div>
+            </BriefCard>
+
+            {/* Card 3: Team trust (zombie apocalypse) — locked until answer + submit */}
             <BriefCard
               id="card0"
-              num={2}
+              num={3}
               title="If your team had to survive a zombie apocalypse, would you:"
               done={doneSet.has("card0")}
               onMarkDone={() => markDone("card0")}
@@ -418,53 +590,74 @@ function HomepageContent({
                 </>
               )}
 
-              {feelingSubmitted ? (
-                <>
-                  <div className="text-[11px] uppercase tracking-wider text-[#78716C] mb-2 font-medium">
-                    Team score
-                  </div>
-                  <div className="flex items-center gap-2 mb-3 px-2 py-2 rounded-lg border border-black/[0.08] bg-[#F0EDE8]/50">
-                    <span className="text-[13px] font-medium text-[#1C1917]">Average</span>
-                    <Badge variant="secondary" className="shrink-0 border-0 text-[11px] font-semibold bg-[#2D6A4F]/15 text-[#2D6A4F]">
-                      8/10
-                    </Badge>
-                  </div>
-                  <div className="text-[11px] uppercase tracking-wider text-[#78716C] mb-2 font-medium">
-                    How your team answered
-                  </div>
-                  <div className="flex flex-col gap-1.5 mb-4">
-                    {feelingRating && (
-                      <div className="flex items-center gap-2 py-1.5 px-2 rounded-lg border border-[#2D6A4F]/30 bg-[#D8F3DC]/30">
-                        <div className="size-2 shrink-0 rounded-full bg-[#2D6A4F]" />
-                        <span className="text-[13px] font-medium text-[#1C1917] flex-1 min-w-0 truncate">
-                          You
-                        </span>
-                        <Badge
-                          variant="secondary"
-                          className="shrink-0 border-0 text-[10px] font-medium bg-[#D8F3DC] text-[#2D6A4F]"
-                        >
-                          {FEELING_OPTIONS.find((o) => o.value === feelingRating)?.shortLabel ?? FEELING_OPTIONS.find((o) => o.value === feelingRating)?.label ?? feelingRating}
-                        </Badge>
-                      </div>
-                    )}
-                    {TEAM_MEMBERS.map((m) => (
-                      <div
-                        key={m.name}
-                        className="flex items-center gap-2 py-1.5 px-2 rounded-lg border border-black/[0.08]"
-                      >
-                        <div className={cn("size-2 shrink-0 rounded-full", m.dot)} />
-                        <span className="text-[13px] font-medium text-[#1C1917] flex-1 min-w-0 truncate">
-                          {m.name}
-                        </span>
-                        <Badge
-                          variant="secondary"
-                          className={cn("shrink-0 border-0 text-[10px] font-medium", m.badgeClass)}
-                        >
-                          {m.answer}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
+              {feelingSubmitted ? (() => {
+                const { chartData, teamTip, personalTip, userBarIndex, teamScore } = getTeamChartData(feelingRating);
+                return (
+                  <>
+                    <div className="text-[11px] uppercase tracking-wider text-[#78716C] mb-2 font-medium">
+                      Team score
+                    </div>
+                    <div className="flex items-center gap-2 mb-3 px-2 py-2 rounded-lg border border-black/[0.08] bg-[#F0EDE8]/50">
+                      <span className="text-[13px] font-medium text-[#1C1917]">Average</span>
+                      <Badge variant="secondary" className="shrink-0 border-0 text-[11px] font-semibold bg-[#2D6A4F]/15 text-[#2D6A4F]">
+                        {teamScore != null ? `${teamScore}/10` : "—/10"}
+                      </Badge>
+                    </div>
+                    <div className="text-[11px] uppercase tracking-wider text-[#78716C] mb-2 font-medium">
+                      Team distribution
+                    </div>
+                        <div className="mb-4 h-[200px] w-full rounded-lg">
+                          <ChartContainer config={TEAM_CHART_CONFIG} className="h-full w-full font-sans">
+                            <BarChart data={chartData} margin={{ top: 16, right: 12, left: 12, bottom: 8 }}>
+                              <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-black/[0.04]" />
+                              <XAxis
+                                dataKey="answer"
+                                tickLine={false}
+                                tickMargin={8}
+                                axisLine={false}
+                                tick={{ fontSize: 11 }}
+                                tickFormatter={(value) => value}
+                              />
+                              <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel />} />
+                              <Bar
+                                dataKey="count"
+                                radius={[6, 6, 0, 0]}
+                                activeIndex={userBarIndex >= 0 ? userBarIndex : undefined}
+                                activeBar={({ ...props }) => (
+                                  <Rectangle
+                                    {...props}
+                                    fillOpacity={0.9}
+                                    stroke={props.payload?.fill}
+                                    strokeWidth={2}
+                                    strokeDasharray="4 2"
+                                  />
+                                )}
+                              >
+                                {chartData.map((entry, index) => (
+                                  <Cell key={`cell-${index}`} fill={entry.fill} />
+                                ))}
+                                <LabelList
+                                  dataKey="percent"
+                                  position="top"
+                                  formatter={(value: number, _name: unknown, props: { payload?: { count?: number } }) =>
+                                    props?.payload?.count != null && props.payload.count > 0 && value != null ? `${value}%` : ""
+                                  }
+                                  className="fill-[#1C1917] text-[11px] font-medium"
+                                />
+                              </Bar>
+                            </BarChart>
+                          </ChartContainer>
+                        </div>
+                        <div className="mb-3 rounded-lg border border-[#E7E5E4] bg-[#FAFAF9] px-3 py-2.5">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#78716C] mb-1">Tip for the team</p>
+                          <p className="text-[13px] leading-snug text-[#1C1917]">{teamTip}</p>
+                        </div>
+                        {personalTip && (
+                          <div className="mb-4 rounded-lg border border-[#2D6A4F]/20 bg-[#D8F3DC]/20 px-3 py-2.5">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#2D6A4F] mb-1">Tip for you</p>
+                            <p className="text-[13px] leading-snug text-[#1C1917]">{personalTip}</p>
+                          </div>
+                        )}
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
@@ -482,8 +675,11 @@ function HomepageContent({
                       Discuss with Agatha
                     </Button>
                   </div>
-                </>
-              ) : (
+                  </>
+                );
+              })(              ) : (() => {
+                const { teamScore } = getTeamChartData(null);
+                return (
                 <div className="relative rounded-xl overflow-hidden border border-black/[0.06]">
                   <div className="text-[11px] uppercase tracking-wider text-[#78716C] mb-2 font-medium">
                     Team score
@@ -491,7 +687,7 @@ function HomepageContent({
                   <div className="flex items-center gap-2 mb-3 px-2 py-2 rounded-lg border border-black/[0.08] bg-[#F0EDE8]/50">
                     <span className="text-[13px] font-medium text-[#1C1917]">Average</span>
                     <Badge variant="secondary" className="shrink-0 border-0 text-[11px] font-semibold bg-[#2D6A4F]/15 text-[#2D6A4F]">
-                      8/10
+                      {teamScore != null ? `${teamScore}/10` : "—/10"}
                     </Badge>
                   </div>
                   <div className="text-[11px] uppercase tracking-wider text-[#78716C] mb-2 font-medium">
@@ -531,13 +727,14 @@ function HomepageContent({
                     </span>
                   </div>
                 </div>
-              )}
+                );
+              })()}
             </BriefCard>
 
-            {/* Card 3: Calendar (lean, Teams-style) */}
+            {/* Card 4: Calendar (lean, Teams-style) */}
             <BriefCard
               id="card3"
-              num={3}
+              num={4}
               title="Today's meetings"
               done={doneSet.has("card3")}
               onMarkDone={() => markDone("card3")}
@@ -589,10 +786,10 @@ function HomepageContent({
               </div>
             </BriefCard>
 
-            {/* Card 4: Focus for the day */}
+            {/* Card 5: Focus for the day */}
             <BriefCard
               id="card4"
-              num={4}
+              num={5}
               title="What is your focus for the day?"
               done={doneSet.has("card4")}
               onMarkDone={() => markDone("card4")}
@@ -644,15 +841,6 @@ function HomepageContent({
                 priorities. Go lead well — Co-Pilot will check in with you this
                 evening.
               </p>
-              <Link href="/" className="mt-6">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-lg border-[#2D6A4F] text-[#2D6A4F] hover:bg-[#D8F3DC]"
-                >
-                  Back to app
-                </Button>
-              </Link>
             </CardContent>
           </Card>
         )}
@@ -665,6 +853,7 @@ function BriefCard({
   id,
   num,
   title,
+  titleHint,
   done,
   onMarkDone,
   onHeaderClick,
@@ -675,6 +864,7 @@ function BriefCard({
   id: string;
   num: number;
   title: string;
+  titleHint?: React.ReactNode;
   done: boolean;
   onMarkDone: () => void;
   onHeaderClick: () => void;
@@ -717,11 +907,12 @@ function BriefCard({
           </div>
           <CardTitle
             className={cn(
-              "flex-1 min-w-0 text-[11px] font-semibold uppercase tracking-widest transition-colors",
+              "flex-1 min-w-0 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest leading-none transition-colors",
               done && !locked ? "line-through text-[#78716C]" : "text-[#78716C]"
             )}
           >
-            {title}
+            <span className="min-w-0 truncate">{title}</span>
+            {titleHint}
           </CardTitle>
           {done && !locked && doneHint && (
             <div className="flex flex-1 items-center justify-center min-w-0">

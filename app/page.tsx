@@ -1,9 +1,5 @@
-import { Assistant } from "./assistant";
+import { redirect } from "next/navigation";
 
-export default function Home() {
-  return (
-    <div className="flex h-dvh flex-col font-sans">
-      <Assistant />
-    </div>
-  );
+export default function RootPage() {
+  redirect("/homepage");
 }
