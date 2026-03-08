@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { Home, User, MessageCircle, Sparkles } from "lucide-react";
+import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { Home, User, MessageCircle, Sparkles, LayoutGrid } from "lucide-react";
+import { BlockDemoModal } from "@/components/blocks/BlockDemoModal";
 import {
   Sidebar,
   SidebarContent,
@@ -21,6 +24,7 @@ const menuButtonClass =
   "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:!size-9 group-data-[collapsible=icon]:rounded-lg";
 
 export function AgathaSidebar({ children }: { children: React.ReactNode }) {
+  const [blockDemoOpen, setBlockDemoOpen] = useState(false);
   return (
     <SidebarProvider defaultOpen={false}>
       <Sidebar collapsible="icon" side="left">
@@ -65,13 +69,38 @@ export function AgathaSidebar({ children }: { children: React.ReactNode }) {
                     <span className="group-data-[collapsible=icon]:hidden">Chats</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    type="button"
+                    tooltip="Block demo"
+                    size="lg"
+                    className={menuButtonClass}
+                    onClick={() => setBlockDemoOpen(true)}
+                  >
+                    <LayoutGrid className="size-5 shrink-0" />
+                    <span className="group-data-[collapsible=icon]:hidden">Block demo</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter className="mt-auto border-t border-sidebar-border px-2 pt-3 pb-2 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:pt-0 group-data-[collapsible=icon]:pb-2" />
+        <SidebarFooter className="mt-auto border-t border-sidebar-border px-2 pt-3 pb-2 group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:pt-0 group-data-[collapsible=icon]:pb-2">
+          <div className="flex justify-center group-data-[collapsible=icon]:justify-center">
+            <Show when="signed-out">
+              <div className="flex gap-2 group-data-[collapsible=icon]:flex-col">
+                <SignInButton />
+                <SignUpButton />
+              </div>
+            </Show>
+            <Show when="signed-in">
+              <UserButton />
+            </Show>
+          </div>
+        </SidebarFooter>
         <SidebarRail />
       </Sidebar>
+      <BlockDemoModal open={blockDemoOpen} onClose={() => setBlockDemoOpen(false)} />
       <SidebarInset>{children}</SidebarInset>
     </SidebarProvider>
   );
